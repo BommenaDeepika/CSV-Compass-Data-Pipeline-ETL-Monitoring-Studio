@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from "react";
+
+import { useState, useRef } from "react";
 
 import {
   CloudUpload,
@@ -12,6 +13,7 @@ import {
 
 import ErrorMessage from "./ErrorMessage";
 import { UPLOAD_CONFIG } from "../config/appConfig";
+import { uploadDataset } from "../services/sourceService";
 
 function UploadArea({ onUploadSuccess }) {
 
@@ -23,20 +25,9 @@ function UploadArea({ onUploadSuccess }) {
   const [success, setSuccess] = useState(false);
 
   const inputRef = useRef(null);
-  const timerRef = useRef(null);
 
   const maxFileSizeMB =
     UPLOAD_CONFIG.MAX_FILE_SIZE / (1024 * 1024);
-
-  // Clean up timer when leaving the page
-
-  useEffect(() => {
-
-    return () => clearInterval(timerRef.current);
-
-  }, []);
-
-  // Validate selected file
 
   function processFile(file) {
 
@@ -52,64 +43,44 @@ function UploadArea({ onUploadSuccess }) {
         UPLOAD_CONFIG.ALLOWED_EXTENSION
       )
     ) {
-
       setError("Please select a valid CSV file.");
       return;
-
     }
 
     if (file.size === 0) {
-
       setError("The selected file is empty.");
       return;
-
     }
 
     if (file.size > UPLOAD_CONFIG.MAX_FILE_SIZE) {
-
       setError(
         `File size must not exceed ${maxFileSizeMB} MB.`
       );
-
       return;
-
     }
 
     setSelectedFile(file);
-
   }
-
-  // File selection
 
   function handleFileChange(event) {
-
     processFile(event.target.files[0]);
-
     event.target.value = "";
-
   }
 
-  // Drag and drop
-
   function handleDragOver(event) {
-
     event.preventDefault();
 
     if (!uploading) {
       setIsDragging(true);
     }
-
   }
 
   function handleDragLeave(event) {
-
     event.preventDefault();
     setIsDragging(false);
-
   }
 
   function handleDrop(event) {
-
     event.preventDefault();
     setIsDragging(false);
 
@@ -118,32 +89,23 @@ function UploadArea({ onUploadSuccess }) {
     const files = event.dataTransfer.files;
 
     if (files.length > 1) {
-
       setError("Please upload one CSV file at a time.");
       return;
-
     }
 
     processFile(files[0]);
-
   }
 
-  // Remove selected file
-
   function handleRemoveFile() {
-
     if (uploading) return;
 
     setSelectedFile(null);
     setError("");
     setSuccess(false);
     setProgress(0);
-
   }
 
-  // Simulated file upload
-
-  function handleUpload() {
+  async function handleUpload() {
 
     if (!selectedFile || uploading) return;
 
@@ -152,33 +114,31 @@ function UploadArea({ onUploadSuccess }) {
     setError("");
     setSuccess(false);
 
-    const formData = new FormData();
+    try {
 
-    formData.append("file", selectedFile);
+      const response = await uploadDataset(
+        selectedFile,
+        (percentage) => setProgress(percentage)
+      );
 
-    console.log("Selected file:", formData.get("file"));
+      setProgress(100);
+      setSuccess(true);
 
-    let currentProgress = 0;
+      onUploadSuccess?.(response, selectedFile);
 
-    timerRef.current = setInterval(() => {
+    } catch (err) {
 
-      currentProgress += 10;
+      setError(
+        err.response?.data?.detail ||
+        err.message ||
+        "Upload failed. Please try again."
+      );
 
-      setProgress(currentProgress);
+    } finally {
 
-      if (currentProgress >= 100) {
+      setUploading(false);
 
-        clearInterval(timerRef.current);
-
-        setUploading(false);
-        setSuccess(true);
-
-        onUploadSuccess?.(selectedFile);
-
-      }
-
-    }, 200);
-
+    }
   }
 
   return (
@@ -192,8 +152,6 @@ function UploadArea({ onUploadSuccess }) {
       <p className="mt-2 text-sm text-slate-500">
         Upload CSV files for ETL processing.
       </p>
-
-      {/* Drag and Drop Area */}
 
       <div
         onDragOver={handleDragOver}
@@ -252,17 +210,11 @@ function UploadArea({ onUploadSuccess }) {
 
       </div>
 
-      {/* Error Message */}
-
       {error && (
-
         <div className="mt-4">
           <ErrorMessage message={error} />
         </div>
-
       )}
-
-      {/* Selected File */}
 
       {selectedFile && (
 
@@ -308,8 +260,6 @@ function UploadArea({ onUploadSuccess }) {
 
       )}
 
-      {/* Upload Progress */}
-
       {uploading && (
 
         <div className="mt-5">
@@ -338,8 +288,6 @@ function UploadArea({ onUploadSuccess }) {
 
       )}
 
-      {/* Success Message */}
-
       {success && (
 
         <div className="mt-4 flex items-center
@@ -348,13 +296,11 @@ function UploadArea({ onUploadSuccess }) {
 
           <CircleCheck size={20} />
 
-          Demo upload completed successfully!
+          CSV uploaded successfully to the backend!
 
         </div>
 
       )}
-
-      {/* Upload Button */}
 
       <button
         type="button"
@@ -385,7 +331,7 @@ function UploadArea({ onUploadSuccess }) {
       </button>
 
       <p className="mt-3 text-xs text-slate-500">
-        Demo mode — files are not sent to the backend.
+        Files will be uploaded to the CSV Compass backend.
       </p>
 
     </div>

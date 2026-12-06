@@ -1,4 +1,5 @@
-import { useState } from "react";
+
+import { useState, useEffect } from "react";
 
 import StatCard from "../components/StatCard";
 import ExecutionLogsTable from "../components/ExecutionLogsTable";
@@ -12,56 +13,124 @@ import {
   Clock
 } from "lucide-react";
 
-function ExecutionLogs() {
+import { getExecutionHistory } from "../services/executionService";
 
+function ExecutionLogs() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("All");
 
-  const logs = [
-    {
-      id: "RUN-001",
-      dataset: "sales.csv",
-      startTime: "2026-11-29T04:30:00Z",
-      duration: "3s",
-      status: "Success",
-      message: "Pipeline completed successfully"
-    },
-    {
-      id: "RUN-002",
-      dataset: "customers.csv",
-      startTime: "2026-11-29T04:45:00Z",
-      duration: "5s",
-      status: "Success",
-      message: "Data loaded successfully"
-    },
-    {
-      id: "RUN-003",
-      dataset: "orders.csv",
-      startTime: "2026-11-29T05:30:00Z",
-      duration: "2s",
-      status: "Failed",
-      message: "Invalid CSV format"
-    },
-    {
-      id: "RUN-004",
-      dataset: "products.csv",
-      startTime: "2026-11-29T06:00:00Z",
-      duration: "4s",
-      status: "Success",
-      message: "Pipeline completed successfully"
-    },
-    {
-      id: "RUN-005",
-      dataset: "sales.csv",
-      startTime: "2026-11-29T06:30:00Z",
-      duration: "—",
-      status: "Running",
-      message: "Processing dataset"
+  const [logs, setLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Safely parse JSON values stored in the database
+  function parseJSON(value, fallback = []) {
+    if (!value) return fallback;
+
+    if (typeof value === "object") {
+      return value;
     }
-  ];
 
-  // Execution Statistics
+    try {
+      return JSON.parse(value);
+    } catch {
+      return fallback;
+    }
+  }
 
+  // Calculate execution duration
+  function calculateDuration(startTime, endTime) {
+    if (!startTime || !endTime) {
+      return "—";
+    }
+
+    const start = new Date(startTime).getTime();
+    const end = new Date(endTime).getTime();
+
+    if (isNaN(start) || isNaN(end)) {
+      return "—";
+    }
+
+    const seconds = Math.max(0, Math.round((end - start) / 1000));
+
+    if (seconds < 60) {
+      return `${seconds}s`;
+    }
+
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+
+    return `${minutes}m ${remainingSeconds}s`;
+  }
+
+  // Fetch real execution history
+  useEffect(() => {
+    async function loadExecutionHistory() {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await getExecutionHistory();
+
+        const history = response.history || [];
+
+        const formattedLogs = history.map((record) => ({
+          id: record.execution_id,
+          dataset: record.table_name || record.file_id || "Unknown dataset",
+          fileId: record.file_id,
+          tableName: record.table_name,
+          startTime: record.start_time,
+          endTime: record.end_time,
+
+          duration: calculateDuration(
+            record.start_time,
+            record.end_time
+          ),
+
+          totalExecutionTime:
+            Number(record.total_execution_time || 0),
+
+          stageTimings: parseJSON(
+            record.stage_timings,
+            {}
+          ),
+
+          validationReport: parseJSON(
+            record.validation_report,
+            []
+          ),
+
+          status: record.status,
+          rowsExtracted: Number(record.rows_extracted || 0),
+          rowsLoaded: Number(record.rows_loaded || 0),
+          qualityStatus: record.quality_status || "N/A",
+
+          message:
+            record.status === "Success"
+              ? "Pipeline completed successfully"
+              : "Pipeline execution failed",
+
+          logs: parseJSON(record.logs, []),
+
+          failureDetails: record.failure_details || null
+        }));
+
+        setLogs(formattedLogs);
+      } catch (err) {
+        setError(
+          err.response?.data?.detail ||
+            err.message ||
+            "Unable to fetch execution history."
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadExecutionHistory();
+  }, []);
+
+  // Execution statistics
   const stats = [
     {
       title: "Total Executions",
@@ -95,27 +164,26 @@ function ExecutionLogs() {
     }
   ];
 
-  // Search and Status Filtering
-
+  // Search and filter
   const query = searchTerm.trim().toLowerCase();
 
   const filteredLogs = logs.filter((log) => {
-
     const matchesSearch =
-      log.id.toLowerCase().includes(query) ||
-      log.dataset.toLowerCase().includes(query);
+      String(log.id || "").toLowerCase().includes(query) ||
+      String(log.dataset || "").toLowerCase().includes(query) ||
+      String(log.fileId || "").toLowerCase().includes(query) ||
+      String(log.tableName || "").toLowerCase().includes(query) ||
+      String(log.status || "").toLowerCase().includes(query);
 
     const matchesStatus =
       selectedStatus === "All" ||
       log.status === selectedStatus;
 
     return matchesSearch && matchesStatus;
-
   });
 
   return (
     <div>
-
       <h1 className="text-2xl font-bold text-slate-800">
         Execution Logs
       </h1>
@@ -125,14 +193,11 @@ function ExecutionLogs() {
       </p>
 
       <p className="mt-3 text-xs text-slate-500">
-        Demo execution history
+        Live execution history from the CSV Compass backend.
       </p>
 
       {/* Execution Statistics */}
-
-      <div className="mt-6 grid grid-cols-1
-      sm:grid-cols-2 xl:grid-cols-4 gap-4">
-
+      <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {stats.map((item) => (
           <StatCard
             key={item.title}
@@ -142,15 +207,10 @@ function ExecutionLogs() {
             color={item.color}
           />
         ))}
-
       </div>
 
       {/* Search and Filter */}
-
-      <div className="mt-6 flex flex-col
-      sm:flex-row sm:items-center
-      sm:justify-between gap-4">
-
+      <div className="mt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <LogSearch
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -160,21 +220,42 @@ function ExecutionLogs() {
           selectedStatus={selectedStatus}
           onStatusChange={setSelectedStatus}
         />
-
       </div>
 
-      {/* Results Count */}
+      {/* Loading */}
+      {loading && (
+        <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 text-center text-slate-500">
+          Loading execution history...
+        </div>
+      )}
 
-      <p className="mt-3 text-sm text-slate-500">
-        Showing {filteredLogs.length} of {logs.length} executions
-      </p>
+      {/* Error */}
+      {error && (
+        <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {typeof error === "string"
+            ? error
+            : JSON.stringify(error)}
+        </div>
+      )}
 
-      {/* Execution History */}
+      {/* Results */}
+      {!loading && !error && (
+        <>
+          <p className="mt-3 text-sm text-slate-500">
+            Showing {filteredLogs.length} of {logs.length} executions
+          </p>
 
-      <div className="mt-4">
-        <ExecutionLogsTable logs={filteredLogs} />
-      </div>
-
+          <div className="mt-4">
+            {logs.length === 0 ? (
+              <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-slate-500">
+                No pipeline executions found. Run a pipeline first.
+              </div>
+            ) : (
+              <ExecutionLogsTable logs={filteredLogs} />
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }

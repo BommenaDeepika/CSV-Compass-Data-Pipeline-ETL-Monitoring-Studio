@@ -1,107 +1,157 @@
-import QualityScore from "../components/QualityScore";
+
+import { useState, useEffect } from "react";
+
 import StatCard from "../components/StatCard";
 import ValidationIssues from "../components/ValidationIssues";
-import RejectedRecords from "../components/RejectedRecords";
+import ErrorMessage from "../components/ErrorMessage";
 
 import {
   Database,
-  CircleCheck,
-  CircleX,
-  Copy,
   TriangleAlert,
-  FileWarning
+  Copy,
+  FileSpreadsheet,
+  CircleCheck
 } from "lucide-react";
+
+import { getQualityReport } from "../services/qualityService";
 
 function DataQuality() {
 
-  const qualityScore = 95;
-
-  const stats = [
-    {
-      title: "Total Records",
-      value: "1,000",
-      icon: Database,
-      color: "text-blue-600"
-    },
-    {
-      title: "Valid Records",
-      value: "950",
-      icon: CircleCheck,
-      color: "text-green-600"
-    },
-    {
-      title: "Invalid Records",
-      value: "50",
-      icon: CircleX,
-      color: "text-red-600"
-    },
-    {
-      title: "Duplicate Records",
-      value: "20",
-      icon: Copy,
-      color: "text-purple-600"
-    },
-    {
-      title: "Missing Values",
-      value: "25",
-      icon: TriangleAlert,
-      color: "text-yellow-600"
-    },
-    {
-      title: "Data Type Errors",
-      value: "5",
-      icon: FileWarning,
-      color: "text-red-600"
+  // Load saved datasets
+  const [datasets] = useState(() => {
+    try {
+      return JSON.parse(
+        localStorage.getItem("csvCompassDatasets")
+      ) || [];
+    } catch {
+      return [];
     }
-  ];
+  });
 
-  const issues = [
-    {
-      id: 1,
-      issue: "Duplicate Records",
-      count: 20,
-      severity: "Medium",
-      status: "Removed"
-    },
-    {
-      id: 2,
-      issue: "Missing Values",
-      count: 25,
-      severity: "High",
-      status: "Handled"
-    },
-    {
-      id: 3,
-      issue: "Data Type Errors",
-      count: 5,
-      severity: "High",
-      status: "Rejected"
-    }
-  ];
+  const [selectedDatasetId, setSelectedDatasetId] =
+    useState(datasets[0]?.id || "");
 
-  const rejectedRecords = [
-    {
-      id: 1,
-      rowNumber: 12,
-      column: "salary",
-      invalidValue: "abc",
-      reason: "Invalid numeric value"
-    },
-    {
-      id: 2,
-      rowNumber: 28,
-      column: "email",
-      invalidValue: "Empty",
-      reason: "Missing required value"
-    },
-    {
-      id: 3,
-      rowNumber: 45,
-      column: "age",
-      invalidValue: "-5",
-      reason: "Invalid age"
+  const [report, setReport] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  // Fetch quality report
+  useEffect(() => {
+
+    async function fetchQualityReport() {
+
+      if (!selectedDatasetId) {
+        setReport(null);
+        return;
+      }
+
+      setLoading(true);
+      setError("");
+      setReport(null);
+
+      try {
+
+        const data = await getQualityReport(
+          selectedDatasetId
+        );
+
+        setReport(data);
+
+      } catch (err) {
+
+        setError(
+          err.response?.data?.detail ||
+          err.message ||
+          "Unable to fetch quality report."
+        );
+
+      } finally {
+
+        setLoading(false);
+
+      }
     }
-  ];
+
+    fetchQualityReport();
+
+  }, [selectedDatasetId]);
+
+  // Calculate Quality Score
+  const qualityScore = report
+    ? report.total_rows > 0
+      ? Math.max(
+          0,
+          Math.round(
+            (
+              1 -
+              (
+                (report.total_missing_values || 0) +
+                (report.duplicate_rows || 0)
+              ) / report.total_rows
+            ) * 100
+          )
+        )
+      : 0
+    : 0;
+
+  // Generate validation issues
+  const issues = report
+    ? [
+        ...(report.duplicate_rows > 0
+          ? [
+              {
+                id: 1,
+                issue: "Duplicate Records",
+                count: report.duplicate_rows,
+                severity: "Medium",
+                status: "Detected"
+              }
+            ]
+          : []),
+
+        ...(report.total_missing_values > 0
+          ? [
+              {
+                id: 2,
+                issue: "Missing Values",
+                count: report.total_missing_values,
+                severity: "High",
+                status: "Detected"
+              }
+            ]
+          : [])
+      ]
+    : [];
+
+  // Statistics
+  const stats = report
+    ? [
+        {
+          title: "Total Records",
+          value: report.total_rows ?? 0,
+          icon: Database,
+          color: "text-blue-600"
+        },
+        {
+          title: "Total Columns",
+          value: report.total_columns ?? 0,
+          icon: FileSpreadsheet,
+          color: "text-teal-600"
+        },
+        {
+          title: "Missing Values",
+          value: report.total_missing_values ?? 0,
+          icon: TriangleAlert,
+          color: "text-yellow-600"
+        },
+        {
+          title: "Duplicate Records",
+          value: report.duplicate_rows ?? 0,
+          icon: Copy,
+          color: "text-purple-600"
+        }
+      ]
+    : [];
 
   return (
     <div>
@@ -114,44 +164,299 @@ function DataQuality() {
         Monitor dataset quality and validation results.
       </p>
 
-      <p className="mt-3 text-xs text-slate-500">
-        Demo data
-      </p>
+      {/* Dataset Selector */}
 
-      {/* Quality Score */}
+      <div className="mt-6 bg-white border
+      border-slate-200 rounded-xl p-5 shadow-sm">
 
-      <div className="mt-6">
-        <QualityScore score={qualityScore} />
+        <label
+          htmlFor="datasetSelect"
+          className="block text-sm font-medium
+          text-slate-700 mb-2"
+        >
+          Select Dataset
+        </label>
+
+        {datasets.length > 0 ? (
+
+          <select
+            id="datasetSelect"
+            value={selectedDatasetId}
+            onChange={(event) =>
+              setSelectedDatasetId(event.target.value)
+            }
+            className="w-full sm:w-96 border
+            border-slate-300 rounded-lg px-4 py-3
+            bg-white text-slate-700"
+          >
+
+            {datasets.map((dataset) => (
+
+              <option
+                key={dataset.id}
+                value={dataset.id}
+              >
+                {dataset.name}
+              </option>
+
+            ))}
+
+          </select>
+
+        ) : (
+
+          <p className="text-sm text-slate-500">
+            No uploaded datasets found. Upload a CSV
+            from the Data Sources page first.
+          </p>
+
+        )}
+
       </div>
 
-      {/* Quality Statistics */}
+      {/* Error */}
 
-      <div className="mt-6 grid grid-cols-1
-      sm:grid-cols-2 xl:grid-cols-3 gap-4">
+      {error && (
 
-        {stats.map((item) => (
-          <StatCard
-            key={item.title}
-            title={item.title}
-            value={item.value}
-            icon={item.icon}
-            color={item.color}
-          />
-        ))}
+        <div className="mt-6">
+          <ErrorMessage message={error} />
+        </div>
 
-      </div>
+      )}
 
-      {/* Validation Issues */}
+      {/* Loading */}
 
-      <div className="mt-6">
-        <ValidationIssues issues={issues} />
-      </div>
+      {loading && (
 
-      {/* Rejected Records */}
+        <div className="mt-6 bg-white border
+        border-slate-200 rounded-xl p-6 text-center">
 
-      <div className="mt-6">
-        <RejectedRecords records={rejectedRecords} />
-      </div>
+          <p className="text-teal-600 font-medium">
+            Loading quality report...
+          </p>
+
+        </div>
+
+      )}
+
+      {/* Report */}
+
+      {report && !loading && (
+
+        <>
+
+          {/* Quality Status */}
+
+          <div className="mt-6 bg-white border
+          border-slate-200 rounded-xl p-5 shadow-sm">
+
+            <h2 className="text-lg font-semibold
+            text-slate-800">
+              Quality Status
+            </h2>
+
+            <div className="mt-3">
+
+              <span
+                className={`inline-flex px-4 py-2
+                rounded-full text-sm font-medium
+                ${
+                  report.quality_status === "Clean"
+                    ? "bg-green-100 text-green-700"
+                    : "bg-yellow-100 text-yellow-700"
+                }`}
+              >
+                {report.quality_status || "Unknown"}
+              </span>
+
+            </div>
+
+          </div>
+
+          {/* Quality Score */}
+
+          <div className="mt-6 bg-white border
+          border-slate-200 rounded-xl p-5 shadow-sm">
+
+            <div className="flex items-center
+            justify-between">
+
+              <div>
+
+                <h2 className="text-lg font-semibold
+                text-slate-800">
+                  Quality Score
+                </h2>
+
+                <p className="mt-1 text-sm
+                text-slate-500">
+                  Based on missing values and duplicate rows.
+                </p>
+
+              </div>
+
+              <div className="text-right">
+
+                <p className="text-3xl font-bold
+                text-teal-600">
+                  {qualityScore}%
+                </p>
+
+              </div>
+
+            </div>
+
+            <div className="mt-4 bg-slate-200
+            rounded-full h-3 overflow-hidden">
+
+              <div
+                className="bg-teal-500 h-3 rounded-full
+                transition-all duration-500"
+                style={{
+                  width: `${qualityScore}%`
+                }}
+              />
+
+            </div>
+
+          </div>
+
+          {/* Statistics */}
+
+          <div className="mt-6 grid grid-cols-1
+          sm:grid-cols-2 xl:grid-cols-4 gap-4">
+
+            {stats.map((item) => (
+
+              <StatCard
+                key={item.title}
+                title={item.title}
+                value={item.value}
+                icon={item.icon}
+                color={item.color}
+              />
+
+            ))}
+
+          </div>
+
+          {/* Validation Issues */}
+
+          <div className="mt-6">
+
+            <ValidationIssues
+              issues={issues}
+            />
+
+          </div>
+
+          {/* Missing Values by Column */}
+
+          <div className="mt-6 bg-white border
+          border-slate-200 rounded-xl p-5 shadow-sm">
+
+            <div className="flex items-center gap-2">
+
+              <TriangleAlert
+                size={22}
+                className="text-yellow-600"
+              />
+
+              <h2 className="text-lg font-semibold
+              text-slate-800">
+                Missing Values by Column
+              </h2>
+
+            </div>
+
+            <p className="mt-2 text-sm text-slate-500">
+              Missing values detected in individual columns.
+            </p>
+
+            <div className="mt-5 overflow-x-auto">
+
+              <table className="w-full text-sm
+              text-left">
+
+                <thead className="bg-slate-50
+                text-slate-600">
+
+                  <tr>
+
+                    <th className="px-4 py-3">
+                      Column
+                    </th>
+
+                    <th className="px-4 py-3">
+                      Missing Values
+                    </th>
+
+                  </tr>
+
+                </thead>
+
+                <tbody>
+
+                  {Object.entries(
+                    report.missing_values_per_column || {}
+                  ).map(([column, count]) => (
+
+                    <tr
+                      key={column}
+                      className="border-b
+                      border-slate-100"
+                    >
+
+                      <td className="px-4 py-3
+                      text-slate-700 font-medium">
+                        {column}
+                      </td>
+
+                      <td className="px-4 py-3
+                      text-slate-700">
+                        {count}
+                      </td>
+
+                    </tr>
+
+                  ))}
+
+                </tbody>
+
+              </table>
+
+            </div>
+
+          </div>
+
+          {/* Clean Dataset Message */}
+
+          {issues.length === 0 && (
+
+            <div className="mt-6 bg-green-50
+            border border-green-200 rounded-xl p-5">
+
+              <div className="flex items-center gap-3">
+
+                <CircleCheck
+                  size={24}
+                  className="text-green-600"
+                />
+
+                <p className="text-green-700
+                font-medium">
+                  No data quality issues detected.
+                </p>
+
+              </div>
+
+            </div>
+
+          )}
+
+        </>
+
+      )}
 
     </div>
   );

@@ -1,36 +1,13 @@
 import api from "./api";
 
-// Execute ETL pipeline
-
-export async function runPipeline(payload) {
-
+// Execute the ETL pipeline for an uploaded CSV
+export async function runPipeline(fileId, tableName, operations) {
   const response = await api.post(
-    "/api/pipelines/run",
-    payload
-  );
-
-  return response.data;
-}
-
-
-// Retrieve pipeline execution status
-
-export async function getPipelineStatus(runId) {
-
-  const response = await api.get(
-    `/api/pipelines/${encodeURIComponent(runId)}/status`
-  );
-
-  return response.data;
-}
-
-
-// Retrieve pipeline execution results
-
-export async function getPipelineResults(runId) {
-
-  const response = await api.get(
-    `/api/pipelines/${encodeURIComponent(runId)}/results`
+    `/api/pipeline/run/${encodeURIComponent(fileId)}`,
+    {
+      table_name: tableName,
+      operations: operations
+    }
   );
 
   return response.data;

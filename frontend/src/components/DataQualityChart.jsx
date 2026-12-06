@@ -11,13 +11,13 @@ function DataQualityChart({ data }) {
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
 
-      <h2 className="text-lg font-semibold text-slate-800">
-        Data Quality
-      </h2>
+    <h2 className="text-lg font-semibold text-slate-800">
+  Execution Status Distribution
+</h2>
 
-      <p className="text-sm text-slate-500 mt-1">
-        Distribution of processed records
-      </p>
+<p className="text-sm text-slate-500 mt-1">
+  Successful vs failed pipeline executions
+</p>
 
       <div className="h-72 mt-6">
 

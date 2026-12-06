@@ -29,7 +29,7 @@ function DataTable({ columns, data }) {
                   className="px-4 py-3 whitespace-nowrap text-slate-700"
                 >
                   {column.render
-                    ? column.render(row[column.key])
+                    ? column.render(row[column.key], row)
                     : row[column.key]}
                 </td>
               ))}

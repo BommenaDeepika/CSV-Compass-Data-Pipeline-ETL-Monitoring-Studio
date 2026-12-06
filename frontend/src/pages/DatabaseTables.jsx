@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 import StatCard from "../components/StatCard";
 import DatabaseTableList from "../components/DatabaseTableList";
 
@@ -7,34 +9,41 @@ import {
   CircleCheck
 } from "lucide-react";
 
+import { getDatabaseTables } from "../services/databaseTableService";
+
 function DatabaseTables() {
 
-  const tables = [
-    {
-      id: 1,
-      name: "sales_cleaned",
-      records: 950,
-      columns: 5,
-      createdDate: "2026-11-28T04:30:00Z",
-      status: "Loaded"
-    },
-    {
-      id: 2,
-      name: "customers_cleaned",
-      records: 800,
-      columns: 6,
-      createdDate: "2026-11-28T06:30:00Z",
-      status: "Loaded"
-    },
-    {
-      id: 3,
-      name: "orders_cleaned",
-      records: 700,
-      columns: 8,
-      createdDate: "2026-11-29T05:30:00Z",
-      status: "Loaded"
+  const [tables, setTables] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+
+    async function fetchTables() {
+
+      try {
+        setLoading(true);
+        setError("");
+
+        const data = await getDatabaseTables();
+
+        setTables(data.tables || []);
+
+      } catch (err) {
+
+        setError(
+          err.response?.data?.detail ||
+          "Failed to fetch database tables."
+        );
+
+      } finally {
+        setLoading(false);
+      }
     }
-  ];
+
+    fetchTables();
+
+  }, []);
 
   const stats = [
     {
@@ -46,7 +55,8 @@ function DatabaseTables() {
     {
       title: "Total Stored Records",
       value: tables.reduce(
-        (total, table) => total + table.records, 0
+        (total, table) => total + Number(table.records || 0),
+        0
       ).toLocaleString("en-IN"),
       icon: Layers,
       color: "text-teal-600"
@@ -69,37 +79,54 @@ function DatabaseTables() {
       </h1>
 
       <p className="mt-2 text-slate-500">
-        Explore processed datasets stored in PostgreSQL.
+        Explore processed datasets stored in SQLite.
       </p>
 
-      <p className="mt-3 text-xs text-slate-500">
-        Demo data
-      </p>
+      {/* Loading State */}
 
-      {/* Database Statistics */}
+      {loading && (
+        <div className="mt-6 text-slate-500">
+          Loading database tables...
+        </div>
+      )}
 
-      <div className="mt-6 grid grid-cols-1
-      sm:grid-cols-2 xl:grid-cols-3 gap-4">
+      {/* Error State */}
 
-        {stats.map((item) => (
-          <StatCard
-            key={item.title}
-            title={item.title}
-            value={item.value}
-            icon={item.icon}
-            color={item.color}
-          />
-        ))}
+      {!loading && error && (
+        <div className="mt-6 rounded-lg border border-red-200
+        bg-red-50 p-4 text-red-600">
+          {error}
+        </div>
+      )}
 
-      </div>
+      {/* Statistics */}
 
-      {/* Available Database Tables */}
+      {!loading && !error && (
+        <>
+          <div className="mt-6 grid grid-cols-1
+          sm:grid-cols-2 xl:grid-cols-3 gap-4">
 
-      <div className="mt-6">
+            {stats.map((item) => (
+              <StatCard
+                key={item.title}
+                title={item.title}
+                value={item.value}
+                icon={item.icon}
+                color={item.color}
+              />
+            ))}
 
-        <DatabaseTableList tables={tables} />
+          </div>
 
-      </div>
+          {/* Database Tables */}
+
+          <div className="mt-6">
+
+            <DatabaseTableList tables={tables} />
+
+          </div>
+        </>
+      )}
 
     </div>
   );

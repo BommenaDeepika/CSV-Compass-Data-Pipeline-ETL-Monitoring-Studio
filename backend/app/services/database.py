@@ -1,4 +1,5 @@
 
+import os
 from pathlib import Path
 
 from sqlalchemy import (
@@ -20,14 +21,47 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 
 DATABASE_PATH = BASE_DIR / "csv_compass.db"
 
-DATABASE_URL = f"sqlite:///{DATABASE_PATH}"
+# PostgreSQL in production, SQLite locally
+DATABASE_URL = os.getenv("DATABASE_URL")
+
+if DATABASE_URL:
+    # Normalize Render PostgreSQL URLs for psycopg 3
+    if DATABASE_URL.startswith("postgres://"):
+        DATABASE_URL = DATABASE_URL.replace(
+            "postgres://",
+            "postgresql+psycopg://",
+            1
+        )
+    elif DATABASE_URL.startswith("postgresql://"):
+        DATABASE_URL = DATABASE_URL.replace(
+            "postgresql://",
+            "postgresql+psycopg://",
+            1
+        )
+
+    print("Using PostgreSQL database")
+
+else:
+    DATABASE_URL = f"sqlite:///{DATABASE_PATH}"
+    print("Using local SQLite database")
+
+
+# --------------------------------------------------
+# CREATE DATABASE ENGINE
+# --------------------------------------------------
+
+engine_options = {
+    "pool_pre_ping": True,
+}
+
+if DATABASE_URL.startswith("sqlite"):
+    engine_options["connect_args"] = {
+        "check_same_thread": False
+    }
 
 engine = create_engine(
     DATABASE_URL,
-    connect_args={
-        "check_same_thread": False
-    },
-    pool_pre_ping=True,
+    **engine_options
 )
 
 metadata = MetaData()
@@ -52,7 +86,6 @@ execution_logs_table = Table(
     Column("quality_status", String),
     Column("logs", Text),
 
-    # Pipeline monitoring fields
     Column("stage_timings", Text),
     Column("total_execution_time", String),
     Column("validation_report", Text),
@@ -60,14 +93,14 @@ execution_logs_table = Table(
 
 
 # --------------------------------------------------
-# CREATE DATABASE TABLES
+# CREATE TABLES
 # --------------------------------------------------
 
 metadata.create_all(engine)
 
 
 # --------------------------------------------------
-# SAFE SQLITE DATABASE MIGRATION
+# SAFE EXECUTION LOG MIGRATION
 # --------------------------------------------------
 
 def migrate_execution_logs():
@@ -98,12 +131,9 @@ def migrate_execution_logs():
                     )
                 )
 
-                print(
-                    f"Database migration: added {column_name}"
-                )
+                print(f"Added database column: {column_name}")
 
 
-# Run migrations during application initialization
 migrate_execution_logs()
 
 
@@ -112,4 +142,8 @@ migrate_execution_logs()
 # --------------------------------------------------
 
 print("CSV Compass database initialized successfully.")
-print(f"Database location: {DATABASE_PATH}")
+
+if DATABASE_URL.startswith("sqlite"):
+    print(f"Database location: {DATABASE_PATH}")
+else:
+    print("PostgreSQL connection configured successfully.")

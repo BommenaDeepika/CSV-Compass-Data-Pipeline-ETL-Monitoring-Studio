@@ -18,11 +18,11 @@ A collaborative full-stack ETL data processing and monitoring platform that simp
 
 | Service | Link |
 |---|---|
-| Shared Frontend | [Live Application](https://csv-compass-data-pipeline-etl-monitoring-studio.vercel.app) |
-| Shared Backend | [Backend API](https://csv-compass-data-pipeline-etl-monitoring.onrender.com) |
-| API Health | [Health Status](https://csv-compass-data-pipeline-etl-monitoring.onrender.com/health) |
-| API Documentation | [Swagger UI](https://csv-compass-data-pipeline-etl-monitoring.onrender.com/docs) |
-| GitHub Repository | [Source Code](https://github.com/BommenaDeepika/CSV-Compass-Data-Pipeline-ETL-Monitoring-Studio) |
+| 🌐 Live Demo | [Launch CSV Compass](https://csv-compass-data-pipeline-etl-monit.vercel.app) |
+| 💻 GitHub Repository | [View Source Code](https://github.com/BommenaDeepika/CSV-Compass-Data-Pipeline-ETL-Monitoring-Studio) |
+| ⚙️ Shared Backend API | [Backend API](https://csv-compass-data-pipeline-etl-monitoring.onrender.com) |
+| 🟢 API Health | [Check Health Status](https://csv-compass-data-pipeline-etl-monitoring.onrender.com/health) |
+| 📚 API Documentation | [Swagger UI](https://csv-compass-data-pipeline-etl-monitoring.onrender.com/docs) |
 
 ---
 

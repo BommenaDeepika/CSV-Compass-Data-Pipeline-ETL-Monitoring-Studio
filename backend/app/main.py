@@ -23,13 +23,15 @@ app = FastAPI(
 
 # CORS configuration for React frontend
 ALLOWED_ORIGINS = [
+    # Local development
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 
-    # Vercel production domain
-    "https://csv-compass-data-pipeline-etl-monitoring-studio.vercel.app",
+    # Current Vercel production domain
+    "https://csv-compass-data-pipeline-etl-monit.vercel.app",
 
-    # Current Vercel deployment domain
+    # Other Vercel deployment domains
+    "https://csv-compass-data-pipeline-etl-monitoring-studio.vercel.app",
     "https://csv-compass-data-pipeline-etl-monitoring-studio-fr21esod8.vercel.app",
 ]
 
